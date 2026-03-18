@@ -1,0 +1,333 @@
+loadstring(game:HttpGet("https://pastebin.com/raw/gAPj201c"))()
+
+local PRIVATE_MODEL_ID = 84194316352503
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+
+local Player = Players.LocalPlayer
+local Character = Player.Character or Player.CharacterAdded:Wait()
+local Humanoid = Character:WaitForChild("Humanoid")
+local RootPart = Character:WaitForChild("HumanoidRootPart")
+
+local WALK_SPEED = 7.5
+local RUN_SPEED = 28
+local RAGE_SPEED = 12
+
+local RunMode = false
+local RagingMode = false
+local UsingAbility = false
+
+local currentAnim
+local animCooldown = 0
+
+-- Animator6D
+if not getgenv().Animator6DLoadedPro then
+	loadstring(game:HttpGet(
+	"https://raw.githubusercontent.com/gObl00x/Stuff/refs/heads/main/Animator6D.lua"
+	))()
+	repeat task.wait() until getgenv().Animator6DLoadedPro
+end
+
+-- animation model
+local model = game:GetObjects("rbxassetid://"..PRIVATE_MODEL_ID)[1]
+local Animations = {}
+
+local function scan(o)
+	if o:IsA("KeyframeSequence") then
+		table.insert(Animations,o)
+	end
+	for _,c in ipairs(o:GetChildren()) do
+		scan(c)
+	end
+end
+scan(model)
+
+local IdleKF = Animations[33]
+local WalkKF = Animations[34]
+local RunKF = Animations[35]
+
+local RageIdleKF = Animations[40]
+local RageWalkKF = Animations[37]
+
+local function Play(kf,looped)
+
+	if currentAnim == kf then return end
+	if tick() < animCooldown then return end
+
+	animCooldown = tick() + 0.1
+
+	getgenv().Animator6DStop()
+	task.wait(0.03)
+
+	getgenv().Animator6D(kf,1,looped ~= false)
+
+	currentAnim = kf
+end
+
+local function PlayAnim(num,looped,audio)
+
+	if UsingAbility then return end
+
+	RagingMode = false
+
+	local kf = Animations[num]
+	if not kf then return end
+
+	UsingAbility = true
+
+	getgenv().Animator6DStop()
+	task.wait(0.03)
+
+	getgenv().Animator6D(kf,1,looped ~= false)
+
+	if audio then
+		local s = Instance.new("Sound")
+		s.SoundId = "rbxassetid://"..audio
+		s.Parent = RootPart
+		s:Play()
+	end
+
+	task.wait(1)
+
+	UsingAbility = false
+
+	Play(IdleKF,true)
+
+end
+
+local function SetRun(v)
+
+	if RagingMode then return end
+
+	RunMode = v
+
+	if RunMode then
+		Humanoid.WalkSpeed = RUN_SPEED
+	else
+		Humanoid.WalkSpeed = WALK_SPEED
+	end
+end
+
+-- RAGE MODE
+local function ActivateRage()
+
+	if RagingMode then return end
+	if UsingAbility then return end
+
+	UsingAbility = true
+	RunMode = false
+
+	getgenv().Animator6DStop()
+	task.wait(0.03)
+
+	-- Rage startup animation
+	getgenv().Animator6D(Animations[36],1,false)
+
+	task.wait(0.8)
+
+	RagingMode = true
+	Humanoid.WalkSpeed = RAGE_SPEED
+
+	UsingAbility = false
+
+	Play(RageIdleKF,true)
+
+end
+
+UserInputService.InputBegan:Connect(function(i,gp)
+
+	if gp then return end
+
+	if i.KeyCode == Enum.KeyCode.LeftShift then
+		SetRun(not RunMode)
+	end
+
+	if UsingAbility then return end
+
+	if i.KeyCode == Enum.KeyCode.Q then
+		PlayAnim(47,false,127781343273877)
+
+	elseif i.KeyCode == Enum.KeyCode.E then
+		PlayAnim(49,false,85365894642945)
+
+	elseif i.KeyCode == Enum.KeyCode.T then
+		PlayAnim(46,false)
+
+	elseif i.KeyCode == Enum.KeyCode.R then
+		ActivateRage()
+
+	elseif i.KeyCode == Enum.KeyCode.Z then
+		PlayAnim(39,false)
+
+	elseif i.KeyCode == Enum.KeyCode.One then
+		PlayAnim(42,false,134476689658544)
+
+	elseif i.KeyCode == Enum.KeyCode.Two then
+		PlayAnim(44,false)
+
+	end
+end)
+
+RunService.Heartbeat:Connect(function()
+
+	if UsingAbility then return end
+
+	local moving = Humanoid.MoveDirection.Magnitude > 0
+
+	if moving then
+
+		if RagingMode then
+			Play(RageWalkKF,true)
+
+		elseif RunMode then
+			Play(RunKF,true)
+
+		else
+			Play(WalkKF,true)
+		end
+
+	else
+
+		if RagingMode then
+			Play(RageIdleKF,true)
+		else
+			Play(IdleKF,true)
+		end
+	end
+end)
+
+-- BATTLE BEAM ATTACH
+local function AttachBattleBeam()
+
+	task.wait(1)
+
+	local char = Character
+	local hat = char:FindFirstChild("Battle Beam")
+	if not hat then return end
+
+	local handle = hat:FindFirstChild("Handle")
+	if not handle then return end
+
+	local arm =
+	char:FindFirstChild("Right Arm")
+	or char:FindFirstChild("RightHand")
+
+	if not arm then return end
+
+	handle.Massless = true
+	handle.CanCollide = false
+
+	for _,v in pairs(handle:GetChildren()) do
+		if v:IsA("Weld") or v:IsA("Motor6D") then
+			v:Destroy()
+		end
+	end
+
+	local weld = Instance.new("Weld")
+	weld.Part0 = arm
+	weld.Part1 = handle
+	weld.C0 =
+	CFrame.new(0,-0.9,-1.4)
+	* CFrame.Angles(math.rad(143),0,0)
+
+	weld.Parent = arm
+
+end
+
+AttachBattleBeam()
+
+-- MOBILE BUTTONS
+if UserInputService.TouchEnabled then
+
+	local gui = Instance.new("ScreenGui")
+	gui.ResetOnSpawn = false
+	gui.Parent = Player.PlayerGui
+
+	local function btn(text,x)
+
+		local holder = Instance.new("Frame")
+		holder.Size = UDim2.new(0,70,0,70)
+		holder.Position = UDim2.new(0.5,x,1,-90)
+		holder.AnchorPoint = Vector2.new(0.5,0)
+		holder.BackgroundTransparency = 1
+		holder.Parent = gui
+
+		local bg = Instance.new("Frame")
+		bg.Size = UDim2.new(1,0,1,0)
+		bg.BackgroundColor3 = Color3.fromRGB(255,0,0)
+		bg.BorderSizePixel = 0
+		bg.Parent = holder
+
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(1,0)
+		corner.Parent = bg
+
+		local gradient = Instance.new("UIGradient")
+		gradient.Color = ColorSequence.new{
+			ColorSequenceKeypoint.new(0,Color3.fromRGB(255,0,0)),
+			ColorSequenceKeypoint.new(1,Color3.fromRGB(0,0,0))
+		}
+		gradient.Rotation = 90
+		gradient.Parent = bg
+
+		local stroke = Instance.new("UIStroke")
+		stroke.Color = Color3.fromRGB(255,255,255)
+		stroke.Thickness = 2
+		stroke.Parent = bg
+
+		local button = Instance.new("TextButton")
+		button.Size = UDim2.new(1,0,1,0)
+		button.BackgroundTransparency = 1
+		button.Text = text
+		button.TextScaled = true
+		button.Font = Enum.Font.GothamBold
+		button.TextColor3 = Color3.fromRGB(255,255,255)
+		button.Parent = holder
+
+		return button
+	end
+
+	local Q = btn("Q",-280)
+	local R = btn("R",-210)
+	local E = btn("E",-140)
+	local T = btn("T",-70)
+	local Z = btn("Z",0)
+	local One = btn("1",70)
+	local Two = btn("2",140)
+	local Run = btn("RUN",210)
+
+	Q.MouseButton1Click:Connect(function()
+		PlayAnim(47,false)
+	end)
+
+	R.MouseButton1Click:Connect(function()
+		ActivateRage()
+	end)
+
+	E.MouseButton1Click:Connect(function()
+		PlayAnim(49,false)
+	end)
+
+	T.MouseButton1Click:Connect(function()
+		PlayAnim(46,false)
+	end)
+
+	Z.MouseButton1Click:Connect(function()
+		PlayAnim(39,false)
+	end)
+
+	One.MouseButton1Click:Connect(function()
+		PlayAnim(42,false)
+	end)
+
+	Two.MouseButton1Click:Connect(function()
+		PlayAnim(44,false)
+	end)
+
+	Run.MouseButton1Click:Connect(function()
+		SetRun(not RunMode)
+	end)
+
+end
